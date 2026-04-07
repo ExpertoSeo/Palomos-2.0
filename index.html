@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Herramienta para palomos deportivos</title>
+  <link rel="stylesheet" href="styles.css" />
+  <!-- Chart.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <!-- Firebase SDK v9 (compat mode para mayor simplicidad) -->
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-storage-compat.js"></script>
+</head>
+<body>
+
+  <!-- ═══════════════════════════════════════════
+       LOADER GLOBAL
+  ═══════════════════════════════════════════ -->
+  <div id="global-loader" class="global-loader">
+    <div class="loader-content">
+      <div class="loader-bird">🕊️</div>
+      <div class="loader-ring"></div>
+      <p>Cargando Palomos…</p>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════
+       PANTALLA DE LOGIN
+  ═══════════════════════════════════════════ -->
+  <div id="login-screen" class="login-screen hidden">
+    <div class="login-card">
+      <div class="login-logo">
+        <img src="logo.png" alt="Palomos Logo" class="brand-logo" />
+        <h1>Palomos</h1>
+        <p>Herramienta para palomos deportivos</p>
+        <p class="author-credits">por Juan Martínez Garzón</p>
+      </div>
+      <form id="login-form" class="login-form">
+        <div class="field-group">
+          <label for="email">Correo electrónico</label>
+          <input type="email" id="email" placeholder="tu@correo.com" required autocomplete="email"/>
+        </div>
+        <div class="field-group">
+          <label for="password">Contraseña</label>
+          <input type="password" id="password" placeholder="••••••••" required autocomplete="current-password"/>
+        </div>
+        <div id="login-error" class="login-error hidden"></div>
+        <button type="submit" id="login-btn" class="btn btn-primary btn-full">
+          <span class="btn-text">Entrar</span>
+          <span class="btn-spinner hidden"></span>
+        </button>
+      </form>
+    </div>
+    <div class="login-bg-art">
+      <div class="bg-circle c1"></div>
+      <div class="bg-circle c2"></div>
+      <div class="bg-circle c3"></div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════
+       APP PRINCIPAL
+  ═══════════════════════════════════════════ -->
+  <div id="app" class="app hidden">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <img src="logo.png" alt="Palomos Logo" class="sidebar-brand-logo" />
+        <div>
+          <h2>Palomos</h2>
+          <span id="user-email" class="user-email"></span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <a href="#" class="nav-item active" data-section="reproductores">
+          <span class="nav-icon">🐦</span>
+          <span class="nav-label">Reproductores</span>
+        </a>
+        <a href="#" class="nav-item" data-section="parejas">
+          <span class="nav-icon">💑</span>
+          <span class="nav-label">Parejas</span>
+        </a>
+        <a href="#" class="nav-item" data-section="cria">
+          <span class="nav-icon">🥚</span>
+          <span class="nav-label">Cría</span>
+        </a>
+        <a href="#" class="nav-item" data-section="pichones">
+          <span class="nav-icon">🐣</span>
+          <span class="nav-label">Pichones</span>
+        </a>
+        <a href="#" class="nav-item" data-section="aparatos">
+          <span class="nav-icon">📡</span>
+          <span class="nav-label">Aparatos</span>
+        </a>
+        <a href="#" class="nav-item" data-section="enfermedades">
+          <span class="nav-icon">🩺</span>
+          <span class="nav-label">Enfermedades</span>
+        </a>
+        <a href="#" class="nav-item" data-section="estadisticas">
+          <span class="nav-icon">📊</span>
+          <span class="nav-label">Estadísticas</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button id="logout-btn" class="btn btn-ghost btn-full">
+          <span>⎋</span> Cerrar sesión
+        </button>
+      </div>
+    </aside>
+
+    <!-- HAMBURGER (mobile) -->
+    <button class="hamburger" id="hamburger" aria-label="Menú">
+      <span></span><span></span><span></span>
+    </button>
+
+    <!-- OVERLAY sidebar mobile -->
+    <div class="sidebar-overlay hidden" id="sidebar-overlay"></div>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content">
+      
+      <!-- TOP WIDGET -->
+      <header class="top-header" style="display:flex;justify-content:flex-end;margin-bottom:1rem;">
+        <div id="weather-widget" class="weather-widget" style="display:flex;align-items:center;gap:0.4rem;background:var(--bg-elevated);border:1px solid var(--border);border-radius:20px;padding:0.4rem 1rem;font-size:0.9rem;color:var(--text-primary);">
+          <span id="weather-icon">⛅</span>
+          <span id="weather-temp" style="font-family:var(--font-display);font-weight:700;color:var(--accent);">--°C</span>
+          <span id="weather-wind" style="font-size:0.85rem;color:var(--text-primary);border-left:1px solid var(--border);padding-left:0.4rem;margin-left:0.1rem;">🌬️ -- km/h</span>
+          <span style="font-size:0.75rem;color:var(--text-secondary);border-left:1px solid var(--border);padding-left:0.6rem;margin-left:0.3rem;">Calasparra</span>
+        </div>
+      </header>
+
+      <!-- ─── REPRODUCTORES ─── -->
+      <section id="section-reproductores" class="section active">
+        <div class="section-header">
+          <div>
+            <h2>Reproductores</h2>
+            <p class="section-sub">Palomas adultas del palomar</p>
+          </div>
+          <button class="btn btn-primary" id="btn-add-reproductor">
+            + Añadir paloma
+          </button>
+        </div>
+
+        <div class="filter-bar">
+          <button class="filter-btn active" data-filter="all">Todos</button>
+          <button class="filter-btn" data-filter="macho">Machos</button>
+          <button class="filter-btn" data-filter="hembra">Hembras</button>
+        </div>
+
+        <div id="reproductores-grid" class="card-grid">
+          <div class="empty-state" id="reproductores-empty">
+            <span>🕊️</span>
+            <p>No hay reproductores registrados.</p>
+            <p class="hint">Pulsa "Añadir paloma" para empezar.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── REPRODUCTOR (PÁGINA INDIVIDUAL) ─── -->
+      <section id="section-reproductor-detalle" class="section hidden">
+        <div class="section-header">
+          <button class="btn btn-ghost" id="btn-back-reproductores">← Volver a Reproductores</button>
+        </div>
+        
+        <!-- Tarjeta del semental -->
+        <div class="rep-detail-header" style="background:var(--bg-card); border:1px solid var(--border); border-radius:var(--radius); padding:1.5rem; display:flex; gap:2rem; align-items:center; margin-bottom: 2rem;">
+          <div id="rep-detail-img" style="width: 120px; height: 120px; border-radius: 50%; overflow: hidden; background: var(--bg-elevated); display:flex; align-items:center; justify-content:center; font-size:3rem;">🕊️</div>
+          <div>
+            <h2 id="rep-detail-name" style="font-size:2rem; margin-bottom:0.5rem; color:var(--text-primary);">Nombre Paloma</h2>
+            <div id="rep-detail-badges" style="display:flex; gap:0.5rem; margin-bottom: 1rem;"></div>
+            <p id="rep-detail-notas" style="color:var(--text-secondary); line-height: 1.5;"></p>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 2rem;">
+          <!-- Columna Izquierda: Historial de Parejas -->
+          <div>
+            <div style="background:var(--bg-card); border:1px solid var(--border); border-radius:var(--radius); padding:1.5rem;">
+               <h3 style="color:var(--accent); margin-bottom:1.5rem; border-bottom:1px solid var(--border); padding-bottom:0.5rem;">💑 Historial de Parejas</h3>
+               <div id="rep-detail-parejas-list" style="display:flex; flex-direction:column; gap:1rem;">
+                 <!-- JS -->
+               </div>
+            </div>
+          </div>
+
+          <!-- Columna Derecha: Descendencia (Hijos) -->
+          <div>
+            <div style="background:var(--bg-card); border:1px solid var(--border); border-radius:var(--radius); padding:1.5rem;">
+               <div style="display:flex; justify-content:space-between; align-items:flex-end; border-bottom:1px solid var(--border); padding-bottom:0.5rem; margin-bottom:1.5rem;">
+                 <h3 style="color:var(--accent); margin-bottom:0;">🐣 Descendencia (Hijos)</h3>
+                 <div id="rep-detail-stats" style="font-size:0.85rem; color:var(--text-secondary);">
+                   <!-- Stats JS -->
+                 </div>
+               </div>
+               
+               <div class="list-grid" id="rep-detail-hijos-grid" style="grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));">
+                 <!-- JS -->
+               </div>
+            </div>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ─── PAREJAS ─── -->
+      <section id="section-parejas" class="section hidden">
+        <div class="section-header">
+          <div>
+            <h2>Parejas</h2>
+            <p class="section-sub">Emparejamientos activos e histórico</p>
+          </div>
+          <button class="btn btn-primary" id="btn-add-pareja">
+            + Nueva pareja
+          </button>
+        </div>
+
+        <div id="parejas-list" class="pairs-list">
+          <div class="empty-state" id="parejas-empty">
+            <span>💑</span>
+            <p>No hay parejas registradas aún.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── CRÍA ─── -->
+      <section id="section-cria" class="section hidden">
+        <div class="section-header">
+          <div>
+            <h2>Cría</h2>
+            <p class="section-sub">Registro de puestas y nacimientos</p>
+          </div>
+          <button class="btn btn-primary" id="btn-add-cria">
+            + Registrar cría
+          </button>
+        </div>
+
+        <div id="cria-list" class="cria-list">
+          <div class="empty-state" id="cria-empty">
+            <span>🥚</span>
+            <p>No hay crías registradas.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── PICHONES ─── -->
+      <section id="section-pichones" class="section hidden">
+        <div class="section-header">
+          <div>
+            <h2>Pichones</h2>
+            <p class="section-sub">Pichones nacidos y en seguimiento</p>
+          </div>
+          <button class="btn btn-primary" id="btn-add-pichon">
+            + Añadir pichón
+          </button>
+        </div>
+
+        <div class="filter-bar">
+          <button class="filter-btn-p active" data-filter-p="all">Todos</button>
+          <button class="filter-btn-p" data-filter-p="macho">Pichones (Machos)</button>
+          <button class="filter-btn-p" data-filter-p="hembra">Pichonas (Hembras)</button>
+          <button class="filter-btn-p" data-filter-p="desconocido">Sin determinar</button>
+        </div>
+
+        <div id="pichones-grid" class="list-grid">
+          <div class="empty-state" id="pichones-empty">
+            <span>🐣</span>
+            <p>No hay pichones registrados.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── APARATOS ─── -->
+      <section id="section-aparatos" class="section hidden">
+        <div class="section-header">
+          <div>
+            <h2>Aparatos</h2>
+            <p class="section-sub">Transmisores y anillos GPS</p>
+          </div>
+          <button class="btn btn-primary" id="btn-add-aparato">
+            + Añadir aparato
+          </button>
+        </div>
+
+        <div id="aparatos-list" class="pairs-list">
+          <div class="empty-state" id="aparatos-empty">
+            <span>📡</span>
+            <p>No hay aparatos registrados.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── ENFERMEDADES ─── -->
+      <section id="section-enfermedades" class="section hidden">
+        <div class="section-header">
+          <div>
+            <h2>Enfermedades</h2>
+            <p class="section-sub">Información y síntomas de las principales patologías</p>
+          </div>
+        </div>
+
+        <div class="disease-grid" id="disease-grid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:1.2rem;">
+          <!-- Se llena dinámicamente mediante JS -->
+        </div>
+      </section>
+
+      <!-- ─── ENFERMEDAD (PÁGINA INDIVIDUAL) ─── -->
+      <section id="section-enfermedad-detalle" class="section hidden">
+        <div class="section-header">
+          <button class="btn btn-ghost" id="btn-back-enfermedades">← Volver al listado</button>
+        </div>
+        <div class="disease-detail-content" style="max-width:800px;">
+          <h2 id="dd-title" style="color:var(--danger); font-size: 2rem; margin-bottom: 1.5rem; display:flex; align-items:center; gap:0.6rem;"></h2>
+          <div class="disease-detail-body" style="background:var(--bg-card); border:1px solid var(--border); border-radius:var(--radius); padding:2.5rem; font-size:1.05rem;">
+            
+            <h3 style="margin-bottom:0.8rem; font-size:1.2rem; color:var(--accent);">Descripción detallada</h3>
+            <p id="dd-desc" style="color:var(--text-secondary); margin-bottom: 1.8rem; line-height:1.7;"></p>
+            
+            <h3 style="margin-bottom:0.8rem; font-size:1.2rem; color:var(--accent);">Síntomas principales</h3>
+            <ul id="dd-symptoms" style="color:var(--text-secondary); margin-bottom: 1.8rem; padding-left:1.5rem; line-height:1.7;"></ul>
+            
+            <h3 style="margin-bottom:0.8rem; font-size:1.2rem; color:var(--accent);">Causas y Transmisión</h3>
+            <p id="dd-causes" style="color:var(--text-secondary); margin-bottom: 1.8rem; line-height:1.7;"></p>
+            
+            <h3 style="margin-bottom:0.8rem; font-size:1.2rem; color:var(--accent);">Tratamiento y Prevención</h3>
+            <p id="dd-treatment" style="color:var(--text-secondary); margin-bottom: 0; line-height:1.7;"></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── ESTADÍSTICAS ─── -->
+      <section id="section-estadisticas" class="section hidden">
+        <div class="section-header">
+          <div>
+            <h2>Estadísticas</h2>
+            <p class="section-sub">Resumen del palomar</p>
+          </div>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <span class="stat-icon">🐦</span>
+            <div>
+              <div class="stat-value" id="stat-reproductores">0</div>
+              <div class="stat-label">Reproductores</div>
+            </div>
+          </div>
+          <div class="stat-card">
+            <span class="stat-icon">💑</span>
+            <div>
+              <div class="stat-value" id="stat-parejas">0</div>
+              <div class="stat-label">Parejas activas</div>
+            </div>
+          </div>
+          <div class="stat-card">
+            <span class="stat-icon">🐣</span>
+            <div>
+              <div class="stat-value" id="stat-pichones">0</div>
+              <div class="stat-label">Total pichones</div>
+            </div>
+          </div>
+          <div class="stat-card">
+            <span class="stat-icon">♂️</span>
+            <div>
+              <div class="stat-value" id="stat-machos-pct">0%</div>
+              <div class="stat-label">% Machos</div>
+            </div>
+          </div>
+          <div class="stat-card">
+            <span class="stat-icon">♀️</span>
+            <div>
+              <div class="stat-value" id="stat-hembras-pct">0%</div>
+              <div class="stat-label">% Hembras</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="ranking-card" style="background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:1.4rem;margin-bottom:1.2rem;">
+          <h3 style="font-size:1.1rem;font-weight:600;color:var(--accent);margin-bottom:1rem;">🏆 Recomendación: Mejores Parejas para Sacar Machos</h3>
+          <div id="stat-best-pair" style="font-size:0.95rem;color:var(--text-primary);padding:1rem;background:var(--bg-elevated);border-left:4px solid var(--accent);border-radius:var(--radius-sm);">
+            Calculando estadísticas...
+          </div>
+        </div>
+
+        <div class="ranking-card" style="background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:1.4rem;margin-bottom:2rem;">
+          <h3 style="font-size:1.1rem;font-weight:600;color:var(--accent);margin-bottom:1rem;">📊 Porcentaje de Descendencia por Reproductor</h3>
+          <div class="table-responsive" style="overflow-x:auto;">
+            <table style="width:100%;border-collapse:collapse;font-size:0.9rem;">
+              <thead style="text-align:left;border-bottom:1px solid var(--border);">
+                <tr>
+                  <th style="padding:0.6rem;color:var(--text-secondary);">Reproductor / Pareja</th>
+                  <th style="padding:0.6rem;color:var(--text-secondary);">Total Crías</th>
+                  <th style="padding:0.6rem;color:var(--text-secondary);">♂ Machos (%)</th>
+                  <th style="padding:0.6rem;color:var(--text-secondary);">♀ Hembras (%)</th>
+                </tr>
+              </thead>
+              <tbody id="stat-reproductores-table">
+                <!-- Se llenará dinámicamente -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="charts-row">
+          <div class="chart-card">
+            <h3>Distribución por sexo (Pichones)</h3>
+            <div class="chart-wrapper">
+              <canvas id="chart-sexo"></canvas>
+            </div>
+          </div>
+          <div class="chart-card">
+            <h3>Pichones por mes de nacimiento</h3>
+            <div class="chart-wrapper">
+              <canvas id="chart-meses"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ═══════════════════════════════════════════
+       MODALES
+  ═══════════════════════════════════════════ -->
+
+  <!-- Modal genérico -->
+  <div id="modal-overlay" class="modal-overlay hidden">
+    <div class="modal" id="modal-box">
+      <div class="modal-header">
+        <h3 id="modal-title">Título</h3>
+        <button class="modal-close" id="modal-close">✕</button>
+      </div>
+      <div class="modal-body" id="modal-body">
+        <!-- contenido dinámico -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de confirmación -->
+  <div id="confirm-overlay" class="modal-overlay hidden">
+    <div class="modal modal-small">
+      <div class="modal-header">
+        <h3>⚠️ Confirmar acción</h3>
+        <button class="modal-close" id="confirm-close">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="confirm-message">¿Estás seguro?</p>
+        <div class="modal-actions">
+          <button class="btn btn-ghost" id="confirm-cancel">Cancelar</button>
+          <button class="btn btn-danger" id="confirm-ok">Eliminar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast notifications -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="app.js" type="module"></script>
+</body>
+</html>
